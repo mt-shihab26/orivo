@@ -353,7 +353,7 @@ func TestPausedTodoKeepsItsWorkTimeWhileAnotherFinishes(t *testing.T) {
 
 func TestChangedOnlyWhenTheShownTimeMoves(t *testing.T) {
 	f := newFixture(t)
-	drawn := func() { f.drawnText = clockText(f.Remaining(), f.showMillis) }
+	drawn := func() { f.drawnText, f.drawnSpan = clockText(f.Remaining(), f.showMillis), f.spanText() }
 
 	drawn()
 	f.wait(time.Minute)
@@ -362,6 +362,10 @@ func TestChangedOnlyWhenTheShownTimeMoves(t *testing.T) {
 	}
 
 	f.start()
+	if !f.Changed() {
+		t.Fatal("starting did not ask to draw the start and end times")
+	}
+	drawn()
 	f.wait(400 * time.Millisecond)
 	if f.Changed() {
 		t.Fatal("asked to be drawn again within the same second")
@@ -375,6 +379,31 @@ func TestChangedOnlyWhenTheShownTimeMoves(t *testing.T) {
 	f.showMillis = true
 	if !f.Changed() {
 		t.Fatal("showing milliseconds did not ask to be drawn")
+	}
+}
+
+func TestSpanShowsWhenThePhaseStartedAndWillEnd(t *testing.T) {
+	f := newFixture(t)
+	if got := f.spanText(); got != "" {
+		t.Fatalf("span before starting = %q, want none", got)
+	}
+
+	f.Toggle()
+	f.wait(10 * time.Minute)
+	if got := f.spanText(); got != "09:00 – 09:25" {
+		t.Fatalf("running span = %q, want 09:00 – 09:25", got)
+	}
+
+	// Paused, the end moves on with the clock.
+	f.Toggle()
+	f.wait(5 * time.Minute)
+	if got := f.spanText(); got != "09:00 – 09:30" {
+		t.Fatalf("paused span = %q, want 09:00 – 09:30", got)
+	}
+	f.drawnText, f.drawnSpan = clockText(f.Remaining(), f.showMillis), f.spanText()
+	f.wait(time.Minute)
+	if !f.Changed() {
+		t.Fatal("a paused clock did not redraw as its end time moved")
 	}
 }
 
