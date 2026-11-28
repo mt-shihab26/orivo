@@ -59,6 +59,7 @@ type Clock struct {
 	flushWanted    bool
 	lastFlush      time.Time
 	drawnText      string
+	drawnSpan      string
 }
 
 func New(cfg config.Timer, fonts *core.Fonts) *Clock {
@@ -221,7 +222,14 @@ func (c *Clock) Draw() {
 	if c.running {
 		status, statusColor = "Running", accent
 	}
-	fonts.Body.DrawCentered(status, cx, cy+digits.Size/2+10*s, statusColor)
+	statusY := cy + digits.Size/2 + 10*s
+	fonts.Body.DrawCentered(status, cx, statusY, statusColor)
+
+	span := c.spanText()
+	c.drawnSpan = span
+	if span != "" {
+		fonts.Small.DrawCentered(span, cx, statusY+fonts.Body.Size+6*s, core.ColorDim)
+	}
 
 	c.hints.Draw()
 	// The todo line draws the picker after it, and the dialogs come last.
@@ -681,10 +689,23 @@ func clockText(remaining time.Duration, showMillis bool) string {
 	return fmt.Sprintf("%02d:%02d", secs/60, secs%60)
 }
 
+// spanText is when the phase started and when it will end, such as
+// "09:00 – 09:25", or empty before it has started. The end is now plus the
+// time left, so while paused it moves on with the clock.
+func (c *Clock) spanText() string {
+	if c.phaseStartedAt.IsZero() {
+		return ""
+	}
+	start := c.phaseStartedAt.Local()
+	end := c.now().Add(c.Remaining()).Local()
+	return start.Format("15:04") + " – " + end.Format("15:04")
+}
+
 // Changed reports whether the clock looks different from its last Draw: a
-// running timer once a second, or every hundredth while it shows milliseconds.
+// running timer once a second, or every hundredth while it shows
+// milliseconds, and a paused one as its end time moves on a minute.
 func (c *Clock) Changed() bool {
-	return clockText(c.Remaining(), c.showMillis) != c.drawnText || c.todo.Changed()
+	return clockText(c.Remaining(), c.showMillis) != c.drawnText || c.spanText() != c.drawnSpan || c.todo.Changed()
 }
 
 // Next returns how long until the clock looks different on its own: the next
