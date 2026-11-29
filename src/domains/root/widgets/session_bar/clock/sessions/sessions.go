@@ -43,6 +43,8 @@ type History struct {
 	sessions float64
 	ended    int
 	stats    map[string]Stat
+	last     Session
+	hasLast  bool
 }
 
 func Open(dir string) (*History, error) {
@@ -100,6 +102,13 @@ func (h *History) EndedOn(day time.Time) int {
 	return h.ended
 }
 
+// LastOn returns the session of any phase recorded last on day. ok is false
+// when the day has none.
+func (h *History) LastOn(day time.Time) (last Session, ok bool) {
+	h.load(dayOf(day))
+	return h.last, h.hasLast
+}
+
 func (h *History) StatOn(day time.Time, todoID string) Stat {
 	h.load(dayOf(day))
 	return h.stats[todoID]
@@ -121,6 +130,7 @@ func (h *History) load(day string) {
 		return
 	}
 	h.day, h.sessions, h.ended, h.stats = day, 0, 0, map[string]Stat{}
+	h.last, h.hasLast = Session{}, false
 
 	file, err := os.Open(h.file(day))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -146,6 +156,7 @@ func (h *History) load(day string) {
 }
 
 func (h *History) add(s Session) {
+	h.last, h.hasLast = s, true
 	if s.Phase != "work" {
 		return
 	}
