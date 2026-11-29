@@ -353,7 +353,9 @@ func TestPausedTodoKeepsItsWorkTimeWhileAnotherFinishes(t *testing.T) {
 
 func TestChangedOnlyWhenTheShownTimeMoves(t *testing.T) {
 	f := newFixture(t)
-	drawn := func() { f.drawnText, f.drawnSpan = clockText(f.Remaining(), f.showMillis), f.spanText() }
+	drawn := func() {
+		f.drawnText, f.drawnSpan, f.drawnLast = clockText(f.Remaining(), f.showMillis), f.spanText(), f.lastText()
+	}
 
 	drawn()
 	f.wait(time.Minute)
@@ -382,6 +384,33 @@ func TestChangedOnlyWhenTheShownTimeMoves(t *testing.T) {
 	}
 }
 
+func TestLastShowsTheLastSessionRecordedToday(t *testing.T) {
+	f := newFixture(t)
+	if got := f.lastText(); got != "" {
+		t.Fatalf("last before any session = %q, want none", got)
+	}
+
+	f.Toggle()
+	f.wait(25 * time.Minute)
+	if got := f.lastText(); got != "Last Work Session 09:00 – 09:25" {
+		t.Fatalf("last after work = %q", got)
+	}
+	f.drawnText, f.drawnSpan, f.drawnLast = clockText(f.Remaining(), f.showMillis), f.spanText(), f.lastText()
+
+	f.wait(5 * time.Minute)
+	if got := f.lastText(); got != "Last Short Break 09:25 – 09:30" {
+		t.Fatalf("last after the break = %q", got)
+	}
+	if !f.Changed() {
+		t.Fatal("a newly recorded session did not ask to be drawn")
+	}
+
+	f.Undo()
+	if got := f.lastText(); got != "Last Work Session 09:00 – 09:25" {
+		t.Fatalf("last after undo = %q", got)
+	}
+}
+
 func TestSpanShowsWhenThePhaseStartedAndWillEnd(t *testing.T) {
 	f := newFixture(t)
 	if got := f.spanText(); got != "" {
@@ -400,7 +429,7 @@ func TestSpanShowsWhenThePhaseStartedAndWillEnd(t *testing.T) {
 	if got := f.spanText(); got != "09:00 – 09:30" {
 		t.Fatalf("paused span = %q, want 09:00 – 09:30", got)
 	}
-	f.drawnText, f.drawnSpan = clockText(f.Remaining(), f.showMillis), f.spanText()
+	f.drawnText, f.drawnSpan, f.drawnLast = clockText(f.Remaining(), f.showMillis), f.spanText(), f.lastText()
 	f.wait(time.Minute)
 	if !f.Changed() {
 		t.Fatal("a paused clock did not redraw as its end time moved")

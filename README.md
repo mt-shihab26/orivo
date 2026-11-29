@@ -78,7 +78,7 @@ $ ./orivo
 
 Every key above also has a button at the foot of the window (`^q quit` and `^f fps` at the top take a click too). Clicking the clock starts or pauses it, and clicking the todo line opens the picker.
 
-Once a phase has started, the clock shows when it started and when it will end, e.g. `09:00 – 09:25`. While paused, the end time moves later as the minutes pass.
+Once a phase has started, the clock shows when it started and when it will end, e.g. `09:00 – 09:25`. While paused, the end time moves later as the minutes pass. Below that is the last session recorded today, of any phase, e.g. `Last Work Session 08:30 – 08:55`.
 
 In the todo picker, `j`/`k` or the arrow keys (or the mouse wheel) move, `Enter` or a click selects, and `Esc` cancels. Both dialogs also have buttons for `Enter` and `Esc`.
 

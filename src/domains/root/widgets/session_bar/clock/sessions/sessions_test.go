@@ -144,3 +144,38 @@ func TestFormatShowsOneDecimalAtMost(t *testing.T) {
 		}
 	}
 }
+
+func TestLastOnIsTheLastSessionOfAnyPhase(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "sessions")
+	h, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := h.LastOn(at(2, 12)); ok {
+		t.Fatal("a day with no sessions has a last one")
+	}
+
+	brk := Session{Phase: "break", DurationSecs: 5 * 60, StartedAt: at(2, 10), EndedAt: at(2, 10).Add(5 * time.Minute)}
+	for _, s := range []Session{work("a", at(2, 10)), brk} {
+		if err := h.Record(s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if last, ok := h.LastOn(at(2, 12)); !ok || last.Phase != "break" || !last.EndedAt.Equal(brk.EndedAt) {
+		t.Fatalf("last = %+v ok=%v, want the break", last, ok)
+	}
+
+	// Read afresh from the file, and after undo takes the break back.
+	if last, ok := (&History{dir: dir}).LastOn(at(2, 12)); !ok || last.Phase != "break" {
+		t.Fatalf("last from the file = %+v ok=%v, want the break", last, ok)
+	}
+	if _, _, err := h.Undo(at(2, 12)); err != nil {
+		t.Fatal(err)
+	}
+	if last, ok := h.LastOn(at(2, 12)); !ok || last.Phase != "work" {
+		t.Fatalf("last after undo = %+v ok=%v, want the work session", last, ok)
+	}
+	if _, ok := h.LastOn(at(3, 12)); ok {
+		t.Fatal("the next day has the day before's last session")
+	}
+}

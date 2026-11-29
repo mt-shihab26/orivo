@@ -60,6 +60,7 @@ type Clock struct {
 	lastFlush      time.Time
 	drawnText      string
 	drawnSpan      string
+	drawnLast      string
 }
 
 func New(cfg config.Timer, fonts *core.Fonts) *Clock {
@@ -225,10 +226,16 @@ func (c *Clock) Draw() {
 	statusY := cy + digits.Size/2 + 10*s
 	fonts.Body.DrawCentered(status, cx, statusY, statusColor)
 
-	span := c.spanText()
-	c.drawnSpan = span
+	// The current phase's times, then the last session's below them, each
+	// on its own line whether or not the other shows.
+	spanY := statusY + fonts.Body.Size + 6*s
+	span, last := c.spanText(), c.lastText()
+	c.drawnSpan, c.drawnLast = span, last
 	if span != "" {
-		fonts.Small.DrawCentered(span, cx, statusY+fonts.Body.Size+6*s, core.ColorDim)
+		fonts.Small.DrawCentered(fonts.Small.Fit(span, inner), cx, spanY, core.ColorDim)
+	}
+	if last != "" {
+		fonts.Small.DrawCentered(fonts.Small.Fit(last, inner), cx, spanY+fonts.Small.Size+4*s, core.ColorDim)
 	}
 
 	c.hints.Draw()
@@ -701,11 +708,24 @@ func (c *Clock) spanText() string {
 	return start.Format("15:04") + " – " + end.Format("15:04")
 }
 
+// lastText is the phase and times of the last session recorded today, such
+// as "Last Work Session 09:00 – 09:25", or empty when today has none.
+func (c *Clock) lastText() string {
+	last, ok := c.history.LastOn(c.now())
+	if !ok {
+		return ""
+	}
+	return "Last " + phase.Keyed(last.Phase).Label() + " " +
+		last.StartedAt.Local().Format("15:04") + " – " + last.EndedAt.Local().Format("15:04")
+}
+
 // Changed reports whether the clock looks different from its last Draw: a
 // running timer once a second, or every hundredth while it shows
-// milliseconds, and a paused one as its end time moves on a minute.
+// milliseconds, a paused one as its end time moves on a minute, and any
+// clock once a session is recorded or undone.
 func (c *Clock) Changed() bool {
-	return clockText(c.Remaining(), c.showMillis) != c.drawnText || c.spanText() != c.drawnSpan || c.todo.Changed()
+	return clockText(c.Remaining(), c.showMillis) != c.drawnText ||
+		c.spanText() != c.drawnSpan || c.lastText() != c.drawnLast || c.todo.Changed()
 }
 
 // Next returns how long until the clock looks different on its own: the next
